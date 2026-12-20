@@ -1,0 +1,734 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EarthScope - 우주에서 본 지구</title>
+    <!-- Tailwind CSS 로드 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 가독성 좋은 한글 폰트 (Jua & Noto Sans KR) -->
+    <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background: radial-gradient(circle at top, #1e293b 0%, #0f172a 55%, #020617 100%);
+            color: #e2e8f0;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .font-title {
+            font-family: 'Jua', sans-serif;
+        }
+        .glass-card {
+            background: rgba(30, 41, 59, 0.78);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(148, 163, 184, 0.18);
+        }
+        .tab-btn.active {
+            background: linear-gradient(135deg, #38bdf8, #6366f1);
+            color: #ffffff;
+            box-shadow: 0 4px 14px rgba(56, 189, 248, 0.35);
+        }
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #475569;
+            border-radius: 9999px;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- 상단 헤더 -->
+    <header class="sticky top-0 z-30 bg-slate-950/85 backdrop-blur-md border-b border-slate-800">
+        <div class="max-w-5xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center space-x-2">
+                <span class="text-2xl">🌍</span>
+                <div>
+                    <h1 class="font-title text-xl sm:text-2xl text-sky-300 leading-none">EarthScope</h1>
+                    <p class="text-[11px] text-slate-400">NASA API로 배우는 살아있는 지구과학</p>
+                </div>
+            </div>
+
+            <button id="openKeyModalBtn" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 px-3 py-1.5 rounded-full border border-slate-700 transition flex items-center space-x-1">
+                <span>🔑</span>
+                <span id="keyStatusText">DEMO_KEY 사용 중</span>
+            </button>
+        </div>
+
+        <!-- 탭 내비게이션 -->
+        <nav class="max-w-5xl mx-auto px-4 pb-2.5 flex overflow-x-auto space-x-2">
+            <button class="tab-btn active whitespace-nowrap px-4 py-1.5 rounded-full text-sm font-bold text-slate-300 bg-slate-800/80 hover:bg-slate-700 transition" data-tab="apod">
+                ✨ 오늘의 우주
+            </button>
+            <button class="tab-btn whitespace-nowrap px-4 py-1.5 rounded-full text-sm font-bold text-slate-300 bg-slate-800/80 hover:bg-slate-700 transition" data-tab="epic">
+                🌍 살아있는 지구
+            </button>
+            <button class="tab-btn whitespace-nowrap px-4 py-1.5 rounded-full text-sm font-bold text-slate-300 bg-slate-800/80 hover:bg-slate-700 transition" data-tab="eonet">
+                🌋 자연재해
+            </button>
+            <button class="tab-btn whitespace-nowrap px-4 py-1.5 rounded-full text-sm font-bold text-slate-300 bg-slate-800/80 hover:bg-slate-700 transition" data-tab="neows">
+                ☄️ 소행성
+            </button>
+            <button class="tab-btn whitespace-nowrap px-4 py-1.5 rounded-full text-sm font-bold text-slate-300 bg-slate-800/80 hover:bg-slate-700 transition" data-tab="journal">
+                📓 탐험 일지 & 퀴즈
+            </button>
+        </nav>
+    </header>
+
+    <!-- 메인 콘텐츠 -->
+    <main class="max-w-5xl w-full mx-auto px-4 py-5 flex-grow space-y-5">
+
+        <!-- 1. 오늘의 우주 (APOD) -->
+        <section id="tab-apod" class="tab-panel space-y-4">
+            <div class="glass-card rounded-3xl p-4 sm:p-6">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+                    <div>
+                        <h2 class="font-title text-2xl text-sky-300">✨ 오늘의 우주 사진 (APOD)</h2>
+                        <p class="text-xs text-slate-400">NASA가 매일 뽑아주는 오늘의 천문 사진과 설명이에요.</p>
+                    </div>
+                    <div class="flex items-center bg-slate-900/80 rounded-2xl p-1 border border-slate-700 self-start">
+                        <button id="apodPrevBtn" class="px-3 py-1.5 rounded-xl hover:bg-slate-700 text-sky-300 font-bold text-sm">◀</button>
+                        <input type="date" id="apodDateInput" class="bg-transparent text-slate-100 text-sm px-2 py-1 focus:outline-none cursor-pointer">
+                        <button id="apodNextBtn" class="px-3 py-1.5 rounded-xl hover:bg-slate-700 text-sky-300 font-bold text-sm">▶</button>
+                    </div>
+                </div>
+
+                <div id="apodNotice" class="hidden mb-3 text-xs bg-amber-500/15 border border-amber-400/30 text-amber-200 px-3 py-2 rounded-xl"></div>
+
+                <!-- 미디어 영역 -->
+                <div class="relative rounded-2xl overflow-hidden bg-slate-950 border border-slate-800 min-h-[260px] flex items-center justify-center">
+                    <div id="apodLoading" class="text-sky-300 text-sm py-12">우주 사진을 불러오는 중이에요... 🚀</div>
+                    <img id="apodImage" src="" alt="NASA APOD" class="hidden w-full max-h-[480px] object-contain" onerror="this.src='https://placehold.co/800x450/0f172a/38bdf8?text=NASA+APOD+Image'">
+                    <iframe id="apodVideo" class="hidden w-full aspect-video" frameborder="0" allowfullscreen></iframe>
+                </div>
+
+                <!-- 제목 & 저장 버튼 -->
+                <div class="mt-4 flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                    <div>
+                        <h3 id="apodTitle" class="text-xl font-bold text-white">-</h3>
+                        <p id="apodMeta" class="text-xs text-slate-400 mt-0.5"></p>
+                    </div>
+                    <button id="saveFavoriteBtn" class="shrink-0 bg-indigo-600 hover:bg-indigo-500 text-white text-xs sm:text-sm font-bold px-4 py-2 rounded-xl transition flex items-center space-x-1">
+                        <span>⭐</span>
+                        <span>내 우주 앨범에 저장</span>
+                    </button>
+                </div>
+
+                <!-- 설명 & 쉽게 알아보기 -->
+                <div class="mt-4 bg-slate-900/70 rounded-2xl p-4 border border-slate-800 space-y-2">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold text-sky-400">📖 쉽게 알아보기 (원문 & 과학 포인트)</span>
+                        <span id="apodKeywords" class="flex flex-wrap gap-1"></span>
+                    </div>
+                    <p id="apodExplanation" class="text-sm text-slate-300 leading-relaxed"></p>
+                </div>
+            </div>
+        </section>
+
+        <!-- 2. 살아있는 지구 (EPIC) -->
+        <section id="tab-epic" class="tab-panel hidden space-y-4">
+            <div class="glass-card rounded-3xl p-4 sm:p-6">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+                    <div>
+                        <h2 class="font-title text-2xl text-emerald-300">🌍 살아있는 지구 (EPIC)</h2>
+                        <p class="text-xs text-slate-400">지구에서 약 150만 km 떨어진 우주 망원경이 찍은 지구 전체 사진이에요.</p>
+                    </div>
+                    <span id="epicDateBadge" class="text-xs bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 px-3 py-1 rounded-full self-start">최신 관측 데이터</span>
+                </div>
+
+                <div class="relative rounded-2xl overflow-hidden bg-slate-950 border border-slate-800 flex flex-col items-center justify-center min-h-[300px] p-3">
+                    <div id="epicLoading" class="text-emerald-300 text-sm py-12">지구 사진을 불러오는 중이에요... 🛰️</div>
+                    <img id="epicImage" src="" alt="EPIC Earth" class="hidden w-full max-w-md rounded-xl object-contain" onerror="this.src='https://placehold.co/500x500/020617/34d399?text=Earth+EPIC+View'">
+                    <p id="epicCaption" class="hidden text-xs text-slate-400 mt-2 text-center"></p>
+                </div>
+
+                <!-- 타임랩스 컨트롤 -->
+                <div class="mt-4 bg-slate-900/70 rounded-2xl p-4 border border-slate-800 flex flex-col sm:flex-row items-center gap-3">
+                    <button id="epicPlayBtn" class="w-full sm:w-auto bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm px-4 py-2 rounded-xl transition whitespace-nowrap">
+                        ▶️ 자전 재생
+                    </button>
+                    <input type="range" id="epicSlider" min="0" max="0" value="0" class="w-full accent-emerald-400 cursor-pointer">
+                    <span id="epicFrameLabel" class="text-xs text-slate-300 whitespace-nowrap font-mono">0 / 0</span>
+                </div>
+
+                <!-- 학습 미션 -->
+                <div class="mt-4 bg-emerald-500/10 border border-emerald-400/25 rounded-2xl p-4 text-sm text-emerald-100">
+                    <div class="font-bold text-emerald-300 mb-1">🎯 오늘의 관찰 미션</div>
+                    <p class="text-xs sm:text-sm leading-relaxed">
+                        슬라이더를 움직이며 <b>구름이 움직이는 방향</b>과 <b>대륙의 위치</b>를 살펴보세요. 지구가 서쪽에서 동쪽으로 하루에 한 바퀴 자전하기 때문에 낮과 밤이 생긴답니다!
+                    </p>
+                </div>
+            </div>
+        </section>
+
+        <!-- 3. 자연재해 (EONET) -->
+        <section id="tab-eonet" class="tab-panel hidden space-y-4">
+            <div class="glass-card rounded-3xl p-4 sm:p-6">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+                    <div>
+                        <h2 class="font-title text-2xl text-amber-300">🌋 지구 환경 알리미 (EONET)</h2>
+                        <p class="text-xs text-slate-400">지금 지구 곳곳에서 일어나고 있는 자연 이벤트 목록이에요.</p>
+                    </div>
+                    <div class="flex flex-wrap gap-1.5" id="eonetFilters">
+                        <button class="eonet-filter active text-xs font-bold px-3 py-1.5 rounded-full bg-amber-500 text-slate-950" data-cat="all">전체</button>
+                        <button class="eonet-filter text-xs font-bold px-3 py-1.5 rounded-full bg-slate-800 text-slate-300 hover:bg-slate-700" data-cat="wildfires">🔥 산불</button>
+                        <button class="eonet-filter text-xs font-bold px-3 py-1.5 rounded-full bg-slate-800 text-slate-300 hover:bg-slate-700" data-cat="severeStorms">🌀 태풍/폭풍</button>
+                        <button class="eonet-filter text-xs font-bold px-3 py-1.5 rounded-full bg-slate-800 text-slate-300 hover:bg-slate-700" data-cat="volcanoes">🌋 화산</button>
+                    </div>
+                </div>
+
+                <div id="eonetList" class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <div class="text-slate-400 text-sm py-8 col-span-full text-center">자연재해 데이터를 불러오는 중이에요...</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 4. 근지구 소행성 (NeoWs) -->
+        <section id="tab-neows" class="tab-panel hidden space-y-4">
+            <div class="glass-card rounded-3xl p-4 sm:p-6">
+                <div class="mb-4">
+                    <h2 class="font-title text-2xl text-rose-300">☄️ 오늘의 소행성 레이더 (NeoWs)</h2>
+                    <p class="text-xs text-slate-400">오늘 지구 근처를 지나가는 소행성의 크기와 속도를 일상 물건과 비교해 보아요.</p>
+                </div>
+
+                <div id="neowsList" class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <div class="text-slate-400 text-sm py-8 col-span-full text-center">소행성 레이더를 탐색하는 중이에요...</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 5. 탐험 일지 & 미니 퀴즈 -->
+        <section id="tab-journal" class="tab-panel hidden space-y-4">
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <!-- 탐험 일지 -->
+                <div class="glass-card rounded-3xl p-5 space-y-3">
+                    <h2 class="font-title text-xl text-sky-300">📓 나의 우주 탐험 일지</h2>
+                    <p class="text-xs text-slate-400">오늘 관찰한 우주 사진이나 지구 현상을 한 줄로 기록해 보세요. (자동 저장)</p>
+                    <input type="text" id="journalTitle" placeholder="예: 오늘 본 은하가 너무 신기했다!" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-sm text-white focus:border-sky-400 focus:outline-none">
+                    <textarea id="journalBody" rows="4" placeholder="궁금한 점이나 새로 알게 된 과학 사실을 적어보세요." class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-sm text-white focus:border-sky-400 focus:outline-none resize-none"></textarea>
+                    <div class="flex items-center justify-between">
+                        <span id="journalSavedMsg" class="text-xs text-emerald-400 font-bold opacity-0 transition-opacity">✅ 일지가 저장되었어요!</span>
+                        <button id="saveJournalBtn" class="bg-sky-600 hover:bg-sky-500 text-white text-sm font-bold px-4 py-2 rounded-xl transition">💾 기록 저장</button>
+                    </div>
+
+                    <div class="pt-3 border-t border-slate-700/60">
+                        <h3 class="text-sm font-bold text-indigo-300 mb-2">⭐ 내 우주 앨범 (즐겨찾기)</h3>
+                        <div id="favoriteAlbum" class="space-y-2 max-h-56 overflow-y-auto text-xs text-slate-400">
+                            아직 저장된 우주 사진이 없어요.
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 미니 OX 퀴즈 -->
+                <div class="glass-card rounded-3xl p-5 space-y-4">
+                    <div class="flex items-center justify-between">
+                        <h2 class="font-title text-xl text-amber-300">🧠 지구과학 미니 OX 퀴즈</h2>
+                        <span id="quizScoreBadge" class="text-xs bg-amber-500/20 text-amber-300 px-3 py-1 rounded-full font-bold">0 / 3</span>
+                    </div>
+                    <div id="quizContainer" class="space-y-3"></div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- 하단 푸터 -->
+    <footer class="border-t border-slate-800 bg-slate-950/70 py-4 text-center text-xs text-slate-500">
+        Data provided by <a href="https://api.nasa.gov/" target="_blank" class="text-sky-400 underline">NASA Open APIs</a> (APOD, EPIC, EONET, NeoWs) · EarthScope v1.0
+    </footer>
+
+    <!-- API 키 설정 모달 -->
+    <div id="keyModal" class="hidden fixed inset-0 bg-slate-950/75 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-3xl p-5 w-full max-w-sm space-y-3 shadow-2xl">
+            <h3 class="font-title text-xl text-sky-300">🔑 NASA API 키 설정</h3>
+            <p class="text-xs text-slate-400 leading-relaxed">
+                기본값 <code class="text-amber-300">DEMO_KEY</code>는 시간당 호출 횟수 제한이 있습니다. 학급 수업에서는 <a href="https://api.nasa.gov/" target="_blank" class="text-sky-400 underline">api.nasa.gov</a>에서 무료 개인 키를 발급받아 입력하세요.
+            </p>
+            <input type="text" id="apiKeyInput" placeholder="DEMO_KEY" class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-sm text-white focus:border-sky-400 focus:outline-none">
+            <div class="flex justify-end space-x-2 pt-1">
+                <button id="closeKeyModalBtn" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-800 text-slate-300 hover:bg-slate-700">닫기</button>
+                <button id="saveKeyBtn" class="px-4 py-2 rounded-xl text-xs font-bold bg-sky-600 text-white hover:bg-sky-500">적용하기</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 앱 상태 관리
+        const state = {
+            apiKey: localStorage.getItem('earthscope_api_key') || 'DEMO_KEY',
+            apodDate: new Date(),
+            currentApod: null,
+            epicFrames: [],
+            epicIndex: 0,
+            epicTimer: null,
+            eonetEvents: [],
+            eonetCategory: 'all',
+            loadedTabs: { apod: false, epic: false, eonet: false, neows: false },
+            quizAnswered: 0,
+            quizCorrect: 0
+        };
+
+        // 오늘 날짜 포맷 (YYYY-MM-DD)
+        function formatDate(d) {
+            const y = d.getFullYear();
+            const m = String(d.getMonth() + 1).padStart(2, '0');
+            const day = String(d.getDate()).padStart(2, '0');
+            return `${y}-${m}-${day}`;
+        }
+
+        // Fallback 샘플 데이터 (API 제한/오류 대비)
+        const FALLBACK_APOD = {
+            date: formatDate(new Date()),
+            title: "The Horsehead Nebula (말머리성운) - 샘플",
+            explanation: "오리온자리 방향에 있는 유명한 암흑 성운입니다. 짙은 먼지 구름이 뒤쪽의 붉은 수소 가스 빛을 가려 말머리 모양처럼 보입니다. (현재 API 호출 제한 또는 네트워크 문제로 샘플 데이터를 보여주고 있어요.)",
+            url: "https://upload.wikimedia.org/wikipedia/commons/6/68/Barnard_33.jpg",
+            media_type: "image"
+        };
+
+        const FALLBACK_EONET = [
+            { title: "Wildfire in California (샘플)", categories: [{ id: "wildfires", title: "Wildfires" }], geometry: [{ date: "2026-12-20T00:00:00Z", coordinates: [-119.5, 36.7] }] },
+            { title: "Tropical Cyclone Example (샘플)", categories: [{ id: "severeStorms", title: "Severe Storms" }], geometry: [{ date: "2026-12-20T00:00:00Z", coordinates: [130.2, 22.4] }] },
+            { title: "Mount Etna Activity (샘플)", categories: [{ id: "volcanoes", title: "Volcanoes" }], geometry: [{ date: "2026-12-19T00:00:00Z", coordinates: [15.0, 37.7] }] }
+        ];
+
+        const FALLBACK_NEOWS = [
+            {
+                name: "(2026 AB1) 샘플 소행성",
+                estimated_diameter: { meters: { estimated_diameter_max: 48 } },
+                is_potentially_hazardous_asteroid: false,
+                close_approach_data: [{
+                    relative_velocity: { kilometers_per_hour: "32450" },
+                    miss_distance: { lunar: "4.8", kilometers: "1845000" }
+                }]
+            },
+            {
+                name: "(2026 CD9) 샘플 소행성",
+                estimated_diameter: { meters: { estimated_diameter_max: 165 } },
+                is_potentially_hazardous_asteroid: true,
+                close_approach_data: [{
+                    relative_velocity: { kilometers_per_hour: "58120" },
+                    miss_distance: { lunar: "2.1", kilometers: "807000" }
+                }]
+            }
+        ];
+
+        // API 키 모달
+        const keyModal = document.getElementById('keyModal');
+        const keyStatusText = document.getElementById('keyStatusText');
+        const apiKeyInput = document.getElementById('apiKeyInput');
+
+        function updateKeyStatus() {
+            keyStatusText.textContent = state.apiKey === 'DEMO_KEY' ? 'DEMO_KEY 사용 중' : '개인 API 키 적용됨';
+        }
+        document.getElementById('openKeyModalBtn').addEventListener('click', () => {
+            apiKeyInput.value = state.apiKey;
+            keyModal.classList.remove('hidden');
+        });
+        document.getElementById('closeKeyModalBtn').addEventListener('click', () => keyModal.classList.add('hidden'));
+        document.getElementById('saveKeyBtn').addEventListener('click', () => {
+            const val = apiKeyInput.value.trim() || 'DEMO_KEY';
+            state.apiKey = val;
+            localStorage.setItem('earthscope_api_key', val);
+            updateKeyStatus();
+            keyModal.classList.add('hidden');
+            state.loadedTabs = { apod: false, epic: false, eonet: false, neows: false };
+            loadApod();
+        });
+
+        // 탭 전환
+        const tabButtons = document.querySelectorAll('.tab-btn');
+        const tabPanels = document.querySelectorAll('.tab-panel');
+        tabButtons.forEach(btn => {
+            btn.addEventListener('click', () => {
+                const target = btn.dataset.tab;
+                tabButtons.forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                tabPanels.forEach(p => p.classList.add('hidden'));
+                document.getElementById(`tab-${target}`).classList.remove('hidden');
+
+                if (target === 'epic' && !state.loadedTabs.epic) loadEpic();
+                if (target === 'eonet' && !state.loadedTabs.eonet) loadEonet();
+                if (target === 'neows' && !state.loadedTabs.neows) loadNeows();
+                if (target === 'journal') renderFavorites();
+            });
+        });
+
+        // ---------- 1. APOD ----------
+        const apodDateInput = document.getElementById('apodDateInput');
+        const apodNotice = document.getElementById('apodNotice');
+        const apodLoading = document.getElementById('apodLoading');
+        const apodImage = document.getElementById('apodImage');
+        const apodVideo = document.getElementById('apodVideo');
+        const apodTitle = document.getElementById('apodTitle');
+        const apodMeta = document.getElementById('apodMeta');
+        const apodExplanation = document.getElementById('apodExplanation');
+        const apodKeywords = document.getElementById('apodKeywords');
+
+        function extractKeywords(text) {
+            const dict = [
+                { en: 'nebula', ko: '#성운' },
+                { en: 'galaxy', ko: '#은하' },
+                { en: 'star', ko: '#별' },
+                { en: 'moon', ko: '#달' },
+                { en: 'mars', ko: '#화성' },
+                { en: 'earth', ko: '#지구' },
+                { en: 'sun', ko: '#태양' },
+                { en: 'eclipse', ko: '#식현상' }
+            ];
+            const lower = (text || '').toLowerCase();
+            return dict.filter(k => lower.includes(k.en)).slice(0, 4).map(k => k.ko);
+        }
+
+        function renderApod(data, noticeMsg = '') {
+            state.currentApod = data;
+            apodLoading.classList.add('hidden');
+            if (noticeMsg) {
+                apodNotice.textContent = noticeMsg;
+                apodNotice.classList.remove('hidden');
+            } else {
+                apodNotice.classList.add('hidden');
+            }
+
+            if (data.media_type === 'video') {
+                apodImage.classList.add('hidden');
+                apodVideo.src = data.url;
+                apodVideo.classList.remove('hidden');
+            } else {
+                apodVideo.classList.add('hidden');
+                apodImage.src = data.url || FALLBACK_APOD.url;
+                apodImage.classList.remove('hidden');
+            }
+
+            apodTitle.textContent = data.title || '제목 없음';
+            apodMeta.textContent = `촬영/공개일: ${data.date || formatDate(state.apodDate)}${data.copyright ? ' · © ' + data.copyright : ''}`;
+            apodExplanation.textContent = data.explanation || '';
+
+            const tags = extractKeywords(`${data.title} ${data.explanation}`);
+            apodKeywords.innerHTML = tags.map(t => `<span class="bg-sky-500/20 text-sky-300 px-2 py-0.5 rounded-full text-[11px]">${t}</span>`).join('');
+        }
+
+        async function loadApod() {
+            const dateStr = formatDate(state.apodDate);
+            apodDateInput.value = dateStr;
+            apodLoading.classList.remove('hidden');
+            apodImage.classList.add('hidden');
+            apodVideo.classList.add('hidden');
+
+            const cacheKey = `earthscope_apod_${dateStr}`;
+            const cached = localStorage.getItem(cacheKey);
+            if (cached) {
+                renderApod(JSON.parse(cached));
+                state.loadedTabs.apod = true;
+                return;
+            }
+
+            try {
+                const url = `https://api.nasa.gov/planetary/apod?api_key=${encodeURIComponent(state.apiKey)}&date=${dateStr}`;
+                const res = await fetch(url);
+                if (!res.ok) throw new Error('APOD 응답 오류');
+                const data = await res.json();
+                localStorage.setItem(cacheKey, JSON.stringify(data));
+                renderApod(data);
+            } catch (e) {
+                renderApod(FALLBACK_APOD, 'ℹ️ NASA API 호출 제한 또는 날짜 오류로 샘플 우주 사진을 표시하고 있습니다.');
+            }
+            state.loadedTabs.apod = true;
+        }
+
+        document.getElementById('apodPrevBtn').addEventListener('click', () => {
+            state.apodDate.setDate(state.apodDate.getDate() - 1);
+            loadApod();
+        });
+        document.getElementById('apodNextBtn').addEventListener('click', () => {
+            const next = new Date(state.apodDate);
+            next.setDate(next.getDate() + 1);
+            if (next <= new Date()) {
+                state.apodDate = next;
+                loadApod();
+            }
+        });
+        apodDateInput.addEventListener('change', (e) => {
+            if (e.target.value) {
+                state.apodDate = new Date(e.target.value + 'T00:00:00');
+                loadApod();
+            }
+        });
+
+        // 즐겨찾기 저장
+        document.getElementById('saveFavoriteBtn').addEventListener('click', () => {
+            if (!state.currentApod) return;
+            const list = JSON.parse(localStorage.getItem('earthscope_favorites') || '[]');
+            if (!list.some(item => item.date === state.currentApod.date && item.title === state.currentApod.title)) {
+                list.unshift({
+                    date: state.currentApod.date,
+                    title: state.currentApod.title,
+                    url: state.currentApod.url
+                });
+                localStorage.setItem('earthscope_favorites', JSON.stringify(list.slice(0, 15)));
+            }
+            const btn = document.getElementById('saveFavoriteBtn');
+            btn.innerHTML = '<span>✅</span><span>앨범에 저장됨!</span>';
+            setTimeout(() => {
+                btn.innerHTML = '<span>⭐</span><span>내 우주 앨범에 저장</span>';
+            }, 1500);
+        });
+
+        // ---------- 2. EPIC ----------
+        const epicLoading = document.getElementById('epicLoading');
+        const epicImage = document.getElementById('epicImage');
+        const epicCaption = document.getElementById('epicCaption');
+        const epicSlider = document.getElementById('epicSlider');
+        const epicFrameLabel = document.getElementById('epicFrameLabel');
+        const epicPlayBtn = document.getElementById('epicPlayBtn');
+        const epicDateBadge = document.getElementById('epicDateBadge');
+
+        function showEpicFrame(idx) {
+            if (!state.epicFrames.length) return;
+            state.epicIndex = idx;
+            const frame = state.epicFrames[idx];
+            epicImage.src = frame.imgUrl;
+            epicImage.classList.remove('hidden');
+            epicCaption.textContent = `${frame.date} UTC · ${frame.caption}`;
+            epicCaption.classList.remove('hidden');
+            epicSlider.value = idx;
+            epicFrameLabel.textContent = `${idx + 1} / ${state.epicFrames.length}`;
+        }
+
+        async function loadEpic() {
+            state.loadedTabs.epic = true;
+            try {
+                const res = await fetch(`https://api.nasa.gov/EPIC/api/natural?api_key=${encodeURIComponent(state.apiKey)}`);
+                if (!res.ok) throw new Error('EPIC 응답 오류');
+                const data = await res.json();
+                state.epicFrames = data.slice(0, 12).map(item => {
+                    const [datePart] = item.date.split(' ');
+                    const [y, m, d] = datePart.split('-');
+                    return {
+                        date: item.date,
+                        caption: item.caption || 'DSCOVR 위성이 촬영한 지구',
+                        imgUrl: `https://epic.gsfc.nasa.gov/archive/natural/${y}/${m}/${d}/png/${item.image}.png`
+                    };
+                });
+                if (state.epicFrames.length > 0) {
+                    epicDateBadge.textContent = state.epicFrames[0].date.split(' ')[0];
+                }
+            } catch (e) {
+                state.epicFrames = [
+                    { date: '샘플 이미지', caption: 'NASA EPIC API 호출 제한으로 기본 지구 이미지를 표시합니다.', imgUrl: 'https://placehold.co/500x500/020617/34d399?text=Earth+EPIC+Sample' }
+                ];
+            }
+            epicLoading.classList.add('hidden');
+            epicSlider.max = Math.max(0, state.epicFrames.length - 1);
+            showEpicFrame(0);
+        }
+
+        epicSlider.addEventListener('input', (e) => showEpicFrame(parseInt(e.target.value, 10)));
+        epicPlayBtn.addEventListener('click', () => {
+            if (state.epicTimer) {
+                clearInterval(state.epicTimer);
+                state.epicTimer = null;
+                epicPlayBtn.textContent = '▶️ 자전 재생';
+            } else {
+                epicPlayBtn.textContent = '⏸️ 일시정지';
+                state.epicTimer = setInterval(() => {
+                    const next = (state.epicIndex + 1) % state.epicFrames.length;
+                    showEpicFrame(next);
+                }, 700);
+            }
+        });
+
+        // ---------- 3. EONET ----------
+        function renderEonet() {
+            const listEl = document.getElementById('eonetList');
+            const filtered = state.eonetCategory === 'all'
+                ? state.eonetEvents
+                : state.eonetEvents.filter(ev => ev.categories && ev.categories.some(c => c.id === state.eonetCategory));
+
+            if (!filtered.length) {
+                listEl.innerHTML = '<div class="text-slate-400 text-sm py-8 col-span-full text-center">해당 카테고리의 진행 중인 이벤트가 없어요.</div>';
+                return;
+            }
+
+            const catMeta = {
+                wildfires: { icon: '🔥', label: '산불', cls: 'bg-orange-500/20 text-orange-300' },
+                severeStorms: { icon: '🌀', label: '태풍/폭풍', cls: 'bg-sky-500/20 text-sky-300' },
+                volcanoes: { icon: '🌋', label: '화산', cls: 'bg-rose-500/20 text-rose-300' }
+            };
+
+            listEl.innerHTML = filtered.slice(0, 12).map(ev => {
+                const catId = ev.categories?.[0]?.id || '';
+                const meta = catMeta[catId] || { icon: '🌍', label: ev.categories?.[0]?.title || '자연현상', cls: 'bg-slate-700 text-slate-200' };
+                const geo = ev.geometry?.[0];
+                const dateStr = geo?.date ? geo.date.split('T')[0] : '';
+                const coordStr = geo?.coordinates ? `위도 ${Number(geo.coordinates[1]).toFixed(1)}, 경도 ${Number(geo.coordinates[0]).toFixed(1)}` : '';
+                return `
+                    <div class="bg-slate-900/75 border border-slate-800 rounded-2xl p-4 space-y-2">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-bold px-2.5 py-0.5 rounded-full ${meta.cls}">${meta.icon} ${meta.label}</span>
+                            <span class="text-[11px] text-slate-400">${dateStr}</span>
+                        </div>
+                        <div class="font-bold text-sm text-white">${ev.title}</div>
+                        <div class="text-xs text-slate-400">📍 ${coordStr}</div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        async function loadEonet() {
+            state.loadedTabs.eonet = true;
+            try {
+                const res = await fetch('https://eonet.gsfc.nasa.gov/api/v3/events?status=open&limit=20');
+                if (!res.ok) throw new Error('EONET 응답 오류');
+                const data = await res.json();
+                state.eonetEvents = data.events || [];
+            } catch (e) {
+                state.eonetEvents = FALLBACK_EONET;
+            }
+            renderEonet();
+        }
+
+        document.querySelectorAll('.eonet-filter').forEach(btn => {
+            btn.addEventListener('click', () => {
+                state.eonetCategory = btn.dataset.cat;
+                document.querySelectorAll('.eonet-filter').forEach(b => {
+                    b.className = 'eonet-filter text-xs font-bold px-3 py-1.5 rounded-full bg-slate-800 text-slate-300 hover:bg-slate-700';
+                });
+                btn.className = 'eonet-filter active text-xs font-bold px-3 py-1.5 rounded-full bg-amber-500 text-slate-950';
+                renderEonet();
+            });
+        });
+
+        // ---------- 4. NeoWs ----------
+        function compareSize(meters) {
+            if (meters < 20) return `버스 약 ${Math.max(1, Math.round(meters / 10))}대 크기 🚌`;
+            if (meters < 120) return `축구장 길이의 약 ${(meters / 105).toFixed(1)}배 ⚽`;
+            return `아파트 약 ${Math.round(meters / 3)}층 높이 🏢`;
+        }
+
+        async function loadNeows() {
+            state.loadedTabs.neows = true;
+            const listEl = document.getElementById('neowsList');
+            const today = formatDate(new Date());
+            let items = [];
+
+            try {
+                const res = await fetch(`https://api.nasa.gov/neo/rest/v1/feed?start_date=${today}&end_date=${today}&api_key=${encodeURIComponent(state.apiKey)}`);
+                if (!res.ok) throw new Error('NeoWs 응답 오류');
+                const data = await res.json();
+                items = (data.near_earth_objects && data.near_earth_objects[today]) || [];
+            } catch (e) {
+                items = FALLBACK_NEOWS;
+            }
+
+            if (!items.length) {
+                listEl.innerHTML = '<div class="text-slate-400 text-sm py-8 col-span-full text-center">오늘 지구 근처를 지나가는 소행성 데이터가 없어요.</div>';
+                return;
+            }
+
+            listEl.innerHTML = items.slice(0, 10).map(neo => {
+                const maxM = Math.round(neo.estimated_diameter?.meters?.estimated_diameter_max || 0);
+                const approach = neo.close_approach_data?.[0];
+                const speed = Math.round(Number(approach?.relative_velocity?.kilometers_per_hour || 0)).toLocaleString();
+                const lunarDist = Number(approach?.miss_distance?.lunar || 0).toFixed(1);
+                const danger = neo.is_potentially_hazardous_asteroid;
+
+                return `
+                    <div class="bg-slate-900/75 border ${danger ? 'border-amber-500/50' : 'border-slate-800'} rounded-2xl p-4 space-y-2">
+                        <div class="flex items-center justify-between">
+                            <span class="font-bold text-white text-sm">☄️ ${neo.name}</span>
+                            <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full ${danger ? 'bg-amber-500/20 text-amber-300' : 'bg-emerald-500/20 text-emerald-300'}">
+                                ${danger ? '⚠️ 관심 필요' : '✅ 안전'}
+                            </span>
+                        </div>
+                        <div class="text-xs text-sky-300 font-medium">크기: 약 ${maxM}m (${compareSize(maxM)})</div>
+                        <div class="text-xs text-slate-400">🚀 속도: 시속 ${speed} km · 🌍 거리: 달 거리의 ${lunarDist}배</div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // ---------- 5. 탐험 일지 & 퀴즈 ----------
+        const journalTitle = document.getElementById('journalTitle');
+        const journalBody = document.getElementById('journalBody');
+        const journalSavedMsg = document.getElementById('journalSavedMsg');
+
+        function loadJournal() {
+            const raw = localStorage.getItem('earthscope_journal');
+            if (!raw) return;
+            const data = JSON.parse(raw);
+            journalTitle.value = data.title || '';
+            journalBody.value = data.body || '';
+        }
+
+        document.getElementById('saveJournalBtn').addEventListener('click', () => {
+            localStorage.setItem('earthscope_journal', JSON.stringify({
+                title: journalTitle.value.trim(),
+                body: journalBody.value.trim(),
+                savedAt: formatDate(new Date())
+            }));
+            journalSavedMsg.style.opacity = '1';
+            setTimeout(() => journalSavedMsg.style.opacity = '0', 1800);
+        });
+
+        function renderFavorites() {
+            const container = document.getElementById('favoriteAlbum');
+            const list = JSON.parse(localStorage.getItem('earthscope_favorites') || '[]');
+            if (!list.length) {
+                container.innerHTML = '아직 저장된 우주 사진이 없어요.';
+                return;
+            }
+            container.innerHTML = list.map(item => `
+                <div class="flex items-center space-x-2 bg-slate-900/70 p-2 rounded-xl border border-slate-800">
+                    <img src="${item.url}" alt="${item.title}" class="w-12 h-12 rounded-lg object-cover bg-slate-800" onerror="this.src='https://placehold.co/80x80/0f172a/38bdf8?text=NASA'">
+                    <div class="min-w-0">
+                        <div class="font-bold text-slate-200 truncate">${item.title}</div>
+                        <div class="text-[10px] text-slate-400">${item.date}</div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        const QUIZ_ITEMS = [
+            { q: "지구가 서쪽에서 동쪽으로 자전하기 때문에 낮과 밤이 번갈아 생긴다.", a: true, exp: "맞아요! 지구는 하루(약 24시간)에 한 바퀴씩 자전합니다." },
+            { q: "NASA의 EPIC 위성 사진은 지구의 바로 옆(달보다 가까운 곳)에서 찍힌다.", a: false, exp: "아니에요! 약 150만 km 떨어진 라그랑주 점(L1)에서 촬영됩니다." },
+            { q: "지구 근처를 지나가는 소행성은 대부분 달보다 훨씬 멀리 지나간다.", a: true, exp: "맞아요! 대부분의 소행성은 안전한 거리(달 거리의 수 배 이상)를 지나갑니다." }
+        ];
+
+        function initQuiz() {
+            const box = document.getElementById('quizContainer');
+            box.innerHTML = QUIZ_ITEMS.map((item, idx) => `
+                <div class="bg-slate-900/75 border border-slate-800 rounded-2xl p-3.5 space-y-2" id="quiz-card-${idx}">
+                    <p class="text-sm font-medium text-slate-100">Q${idx + 1}. ${item.q}</p>
+                    <div class="flex space-x-2">
+                        <button onclick="answerQuiz(${idx}, true)" class="flex-1 py-1.5 rounded-xl bg-slate-800 hover:bg-emerald-600 text-sm font-bold transition">O</button>
+                        <button onclick="answerQuiz(${idx}, false)" class="flex-1 py-1.5 rounded-xl bg-slate-800 hover:bg-rose-600 text-sm font-bold transition">X</button>
+                    </div>
+                    <p id="quiz-exp-${idx}" class="hidden text-xs pt-1"></p>
+                </div>
+            `).join('');
+        }
+
+        window.answerQuiz = function (idx, choice) {
+            const expEl = document.getElementById(`quiz-exp-${idx}`);
+            if (!expEl.classList.contains('hidden')) return;
+            const item = QUIZ_ITEMS[idx];
+            const ok = choice === item.a;
+            state.quizAnswered += 1;
+            if (ok) state.quizCorrect += 1;
+            document.getElementById('quizScoreBadge').textContent = `${state.quizCorrect} / 3`;
+            expEl.textContent = (ok ? '⭕ 정답! ' : '❌ 아쉬워요! ') + item.exp;
+            expEl.className = `text-xs pt-1 ${ok ? 'text-emerald-400' : 'text-rose-400'}`;
+        };
+
+        // 초기화
+        window.onload = function () {
+            updateKeyStatus();
+            loadJournal();
+            initQuiz();
+            loadApod();
+        };
+    </script>
+</body>
+</html>m
